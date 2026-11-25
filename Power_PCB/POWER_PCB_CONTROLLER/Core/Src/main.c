@@ -175,7 +175,7 @@ volatile bool packetReady = false;
 
 uint32_t lastValidPacketTime = 0;
 
-uint8_t validCommandProlonged = 250;
+uint8_t validCommandProlonged = 2500;
 
 bool hasReceivedValidPacket = false;
 
@@ -1162,6 +1162,17 @@ int main(void)
 			  lastValidPacketTime = getFirmwareTick();
 
 			  hasReceivedValidPacket = true;
+
+			  safetyState = SAFETY_ARMED;
+
+		  }
+		  else {
+
+			  /* Any failed software validation immediately removes authorization. */
+			  safetyState = SAFETY_DISARMED;
+			  motorAuthorized = false;
+			  hasReceivedValidPacket = false;
+			  disableMotors();
 
 		  }
 

@@ -1,5 +1,6 @@
 "./Core/Src/firmware_tests.o"
 "./Core/Src/gpio.o"
+"./Core/Src/hardware_tests.o"
 "./Core/Src/main.o"
 "./Core/Src/stm32g4xx_hal_msp.o"
 "./Core/Src/stm32g4xx_it.o"

@@ -6,7 +6,7 @@
 
 /* Set to 1 for MOCK-ONLY tests; 0 for the normal application. */
 #ifndef FIRMWARE_SELF_TEST
-#define FIRMWARE_SELF_TEST 1
+#define FIRMWARE_SELF_TEST 0
 #endif
 
 /* Set to 1 only for on-board hardware verification. */
