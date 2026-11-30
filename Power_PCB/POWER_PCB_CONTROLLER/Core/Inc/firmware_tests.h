@@ -14,6 +14,11 @@
 #define FIRMWARE_HARDWARE_TEST 0
 #endif
 
+/* Temporary board sanity mode: valid packets directly drive motor outputs. */
+#ifndef DIRECT_PACKET_TEST
+#define DIRECT_PACKET_TEST 1
+#endif
+
 #if FIRMWARE_SELF_TEST && FIRMWARE_HARDWARE_TEST
 #error "Select only one firmware test mode"
 #endif

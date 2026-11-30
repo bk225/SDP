@@ -11,9 +11,9 @@
 #include "hardware_tests.h"
 
 #if FIRMWARE_HARDWARE_TEST
-extern uint8_t servo_angles[5];
+extern uint8_t servo_angles[6];
 extern uint8_t rxByte;
-extern uint8_t completedPacket[14];
+extern uint8_t completedPacket[16];
 extern volatile bool packetReady;
 extern Motor accelerator, braking, steering;
 
@@ -33,7 +33,7 @@ volatile uint8_t hwTestStage = 0;
 volatile uint32_t hwTestCycles = 0;
 volatile uint32_t hwTestUartValid = 0;
 volatile uint32_t hwTestUartInvalid = 0;
-volatile uint8_t hwTestLastFrame[14] = {0};
+volatile uint8_t hwTestLastFrame[16] = {0};
 volatile uint8_t hwTestError = 0;
 
 #if FIRMWARE_HW_TEST_KIND != 3
@@ -128,8 +128,8 @@ void serviceHardwareTests(void)
 {
 #if FIRMWARE_HW_TEST_KIND == 3
     if (packetReady) {
-        uint8_t frame[14];
-        for (uint8_t i = 0; i < 14; i++) {
+        uint8_t frame[16];
+        for (uint8_t i = 0; i < 16; i++) {
             frame[i] = completedPacket[i];
             hwTestLastFrame[i] = frame[i];
         }

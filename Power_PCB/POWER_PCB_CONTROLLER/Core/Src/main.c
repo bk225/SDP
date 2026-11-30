@@ -55,6 +55,9 @@
 #include "firmware_tests.h"
 #include "hardware_tests.h"
 
+#define PACKET_SIZE 16u
+#define SERVO_COUNT 6u
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -72,6 +75,8 @@ void setAcceleratorPWM(uint8_t pwmCommand);
 void setBrakingPWM(uint8_t pwmCommand);
 
 void setSteeringPWM(uint8_t pwmCommand);
+
+void setPacketGPIO(uint8_t gpioCommand);
 
 /* USER CODE END PTD */
 
@@ -105,11 +110,11 @@ uint8_t steering_enable = 0;
 
 uint8_t accelerator_enable = 0;
 
-uint8_t servo_commands[5] = {0, 0, 0, 0, 0};
+uint8_t servo_commands[SERVO_COUNT] = {0, 0, 0, 0, 0, 0};
 
-uint8_t servo_angles[5] = {90, 90, 90, 90, 90};
+uint8_t servo_angles[SERVO_COUNT] = {90, 90, 90, 90, 90, 90};
 
-uint32_t lastServoStepTime[5] = {0};
+uint32_t lastServoStepTime[SERVO_COUNT] = {0};
 
 SafetyState safetyState = SAFETY_DISARMED;
 
@@ -165,17 +170,25 @@ Motor steering = {
 
 uint8_t rxByte = 0;
 
-uint8_t rxPacket[14];
+uint8_t rxPacket[PACKET_SIZE];
 
 uint8_t rxIndex = 0;
 
-uint8_t completedPacket[14];
+uint8_t completedPacket[PACKET_SIZE];
+
+uint8_t gpio_command = 0;
 
 volatile bool packetReady = false;
 
+/* Live UART diagnostics; inspect these through the debugger. */
+volatile uint32_t uartRxByteCount = 0;
+volatile uint32_t validPacketCount = 0;
+volatile uint32_t invalidPacketCount = 0;
+volatile uint32_t uartErrorCount = 0;
+
 uint32_t lastValidPacketTime = 0;
 
-uint8_t validCommandProlonged = 2500;
+uint32_t validCommandProlonged = 2500;
 
 bool hasReceivedValidPacket = false;
 
@@ -267,13 +280,19 @@ bool validateCommands(uint8_t *packet){
 
 	}
 
-	for(uint8_t i = 8; i < 13; i++){
+	for(uint8_t i = 8; i < 14; i++){
 
-		if((packet[i] != 100) && (packet[i] != 108) && (packet[i] != 117) && (packet[i] != 114) && (packet[i] != 0)){
+		if((packet[i] != 105) && (packet[i] != 106) && (packet[i] != 107) && (packet[i] != 108) && (packet[i] != 0)){
 
 			return false;
 
 		}
+
+	}
+
+	if (packet[14] > 1) {
+
+		return false;
 
 	}
 
@@ -287,7 +306,7 @@ bool validateChecksum(uint8_t *packet){
 
 	uint8_t checkSum = 0;
 
-	for (uint8_t i = 2; i < 13; i++){
+	for (uint8_t i = 2; i < 15; i++){
 
 		uint8_t value = packet[i];
 
@@ -297,7 +316,7 @@ bool validateChecksum(uint8_t *packet){
 
 	checkSum = sum%256;
 
-	return (checkSum == packet[13]);
+	return (checkSum == packet[15]);
 
 }
 
@@ -323,11 +342,13 @@ bool applyPacket(uint8_t *packet){
 
 		accelerator_pwm = packet[7];
 
-		for (uint8_t i = 0; i < 5; i++){
+		for (uint8_t i = 0; i < SERVO_COUNT; i++){
 
 			servo_commands[i] = packet[i+8];
 
 		}
+
+		gpio_command = packet[14];
 
 		return true;
 
@@ -377,7 +398,7 @@ void processReceivedByte(uint8_t rxByte){
 
 	}
 
-	if ((rxIndex > 1) && (rxIndex < 14)){
+	if ((rxIndex > 1) && (rxIndex < PACKET_SIZE)){
 
 		rxPacket[rxIndex] = rxByte;
 
@@ -385,13 +406,13 @@ void processReceivedByte(uint8_t rxByte){
 
 	}
 
-	if (rxIndex == 14){
+	if (rxIndex == PACKET_SIZE){
 
 		rxIndex = 0;
 
 		if (!packetReady){
 
-			for (uint8_t i = 0; i < 14; i++){
+			for (uint8_t i = 0; i < PACKET_SIZE; i++){
 
 				completedPacket[i] = rxPacket[i];
 
@@ -413,7 +434,7 @@ void updateServoAngles(void){
 
     if (isCommunicationProlonged()){
 
-        for (uint8_t i = 0; i < 5; i++){
+        for (uint8_t i = 0; i < SERVO_COUNT; i++){
 
             lastServoStepTime[i] = currentTime;
 
@@ -423,19 +444,19 @@ void updateServoAngles(void){
 
     }
 
-    for (uint8_t i = 0; i < 5; i++){
+    for (uint8_t i = 0; i < SERVO_COUNT; i++){
 
     	int8_t direction = 0;
 
     	if (i == 0 || i == 2 || i == 4){
 
-            if (servo_commands[i] == 114){        // Right
+            if (servo_commands[i] == 108){        // Right (l)
 
                 direction = 1;
 
             }
 
-            else if (servo_commands[i] == 108){   // Left
+            else if (servo_commands[i] == 106){   // Left (j)
 
                 direction = -1;
 
@@ -445,13 +466,13 @@ void updateServoAngles(void){
 
     	else {
 
-            if (servo_commands[i] == 117){        // up
+            if (servo_commands[i] == 105){        // Up (i)
 
                 direction = 1;
 
             }
 
-            else if (servo_commands[i] == 100){   // down
+            else if (servo_commands[i] == 107){   // Down (k)
 
                 direction = -1;
 
@@ -516,6 +537,7 @@ void updateServoPWM(void){
 	__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_4, servoAngleToPulseUs(servo_angles[3]));
 
 	__HAL_TIM_SET_COMPARE(&htim5, TIM_CHANNEL_3, servoAngleToPulseUs(servo_angles[4]));
+	__HAL_TIM_SET_COMPARE(&htim5, TIM_CHANNEL_4, servoAngleToPulseUs(servo_angles[5]));
 
 }
 
@@ -546,6 +568,12 @@ void startServoPWM(void){
 		}
 
 	if (HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_3) != HAL_OK){
+
+			Error_Handler();
+
+		}
+
+	if (HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_4) != HAL_OK){
 
 			Error_Handler();
 
@@ -690,6 +718,13 @@ void setSteeringEnable(uint8_t enableCommand){
 		disableSteering();
 
 	}
+
+}
+
+void setPacketGPIO(uint8_t gpioCommand){
+
+	HAL_GPIO_WritePin(GPIOA, Solenoid_Valve_GPIO_Pin,
+			gpioCommand == 1 ? GPIO_PIN_SET : GPIO_PIN_RESET);
 
 }
 
@@ -1010,6 +1045,7 @@ void updateSafetyState(void){
 		motorAuthorized = false;
 
 		disableMotors();
+		setPacketGPIO(0);
 
 		updateAllMotors(motorAuthorized);
 
@@ -1030,6 +1066,7 @@ void updateSafetyState(void){
 			motorAuthorized = false;
 
 			disableMotors();
+			setPacketGPIO(0);
 
 			updateAllMotors(motorAuthorized);
 
@@ -1042,6 +1079,7 @@ void updateSafetyState(void){
 		motorAuthorized = false;
 
 		disableMotors();
+		setPacketGPIO(0);
 
 		updateAllMotors(motorAuthorized);
 
@@ -1159,20 +1197,35 @@ int main(void)
 
 		  if (applyPacket(completedPacket)){
 
+			  validPacketCount++;
+
+#if DIRECT_PACKET_TEST
+			  /* Temporary sanity mode: write packet commands directly to the
+			   * motor-driver outputs. No safety state, authorization, motor
+			   * state machine, reversal delay, or timeout is applied here. */
+			  setAcceleratorPWM(accelerator_pwm);
+			  setBrakingPWM(brake_pwm);
+			  setSteeringPWM(steering_pwm);
+			  setAcceleratorEnable(accelerator_enable);
+			  setBrakingEnable(brake_enable);
+			  setSteeringEnable(steering_enable);
+			  setPacketGPIO(gpio_command);
+#else
 			  lastValidPacketTime = getFirmwareTick();
-
 			  hasReceivedValidPacket = true;
-
 			  safetyState = SAFETY_ARMED;
+#endif
 
 		  }
 		  else {
 
 			  /* Any failed software validation immediately removes authorization. */
+			  invalidPacketCount++;
 			  safetyState = SAFETY_DISARMED;
 			  motorAuthorized = false;
 			  hasReceivedValidPacket = false;
 			  disableMotors();
+			  setPacketGPIO(0);
 
 		  }
 
@@ -1180,7 +1233,9 @@ int main(void)
 
 	  }
 
+#if !DIRECT_PACKET_TEST
 	  updateSafetyState();
+#endif
 
 	  updateServoAngles();
 
@@ -1283,6 +1338,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 
     if (huart == &huart3){
 
+	    	uartRxByteCount++;
     	processReceivedByte(rxByte);
 
     	if (HAL_UART_Receive_IT(&huart3, &rxByte, 1) != HAL_OK){
@@ -1295,6 +1351,15 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 
     }
 
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+    if (huart == &huart3) {
+        uartErrorCount++;
+        disableMotors();
+        HAL_UART_Receive_IT(&huart3, &rxByte, 1);
+    }
 }
 
 /* USER CODE END 4 */

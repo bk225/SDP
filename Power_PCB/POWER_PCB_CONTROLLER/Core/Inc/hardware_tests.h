@@ -39,7 +39,7 @@ extern volatile uint8_t hwTestStage;
 extern volatile uint32_t hwTestCycles;
 extern volatile uint32_t hwTestUartValid;
 extern volatile uint32_t hwTestUartInvalid;
-extern volatile uint8_t hwTestLastFrame[14];
+extern volatile uint8_t hwTestLastFrame[16];
 extern volatile uint8_t hwTestError;
 
 void startHardwareTests(void);
