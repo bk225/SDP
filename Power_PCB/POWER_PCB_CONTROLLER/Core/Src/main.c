@@ -185,6 +185,7 @@ volatile uint32_t uartRxByteCount = 0;
 volatile uint32_t validPacketCount = 0;
 volatile uint32_t invalidPacketCount = 0;
 volatile uint32_t uartErrorCount = 0;
+volatile uint32_t displayedPacketCount = 0;
 
 uint32_t lastValidPacketTime = 0;
 
@@ -252,11 +253,35 @@ void updateServoPWM(void);
 
 void startServoPWM(void);
 
+void displayPacketInSWV(const uint8_t *packet);
+
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 
 /* USER CODE BEGIN 0 */
+
+void displayPacketInSWV(const uint8_t *packet){
+	static const uint8_t hex[] = "0123456789ABCDEF";
+	static const char prefix[] = "RX packet: ";
+
+	for (uint8_t i = 0; prefix[i] != '\0'; i++){
+		ITM_SendChar((uint32_t)prefix[i]);
+	}
+
+	for (uint8_t i = 0; i < PACKET_SIZE; i++){
+		ITM_SendChar((uint32_t)hex[(packet[i] >> 4) & 0x0Fu]);
+		ITM_SendChar((uint32_t)hex[packet[i] & 0x0Fu]);
+
+		if (i + 1u < PACKET_SIZE){
+			ITM_SendChar((uint32_t)' ');
+		}
+	}
+
+	ITM_SendChar((uint32_t)'\r');
+	ITM_SendChar((uint32_t)'\n');
+	displayedPacketCount++;
+}
 
 bool validateCommands(uint8_t *packet){
 
@@ -1194,6 +1219,7 @@ int main(void)
       serviceHardwareTests();
 #elif !FIRMWARE_SELF_TEST
       if (packetReady){
+		  displayPacketInSWV(completedPacket);
 
 		  if (applyPacket(completedPacket)){
 
