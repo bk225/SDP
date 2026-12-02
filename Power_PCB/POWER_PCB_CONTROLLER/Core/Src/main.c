@@ -264,22 +264,33 @@ void displayPacketInSWV(const uint8_t *packet);
 void displayPacketInSWV(const uint8_t *packet){
 	static const uint8_t hex[] = "0123456789ABCDEF";
 	static const char prefix[] = "RX packet: ";
+	uint8_t line[64];
+	uint8_t lineLength = 0;
 
 	for (uint8_t i = 0; prefix[i] != '\0'; i++){
-		ITM_SendChar((uint32_t)prefix[i]);
+		line[lineLength++] = (uint8_t)prefix[i];
 	}
 
 	for (uint8_t i = 0; i < PACKET_SIZE; i++){
-		ITM_SendChar((uint32_t)hex[(packet[i] >> 4) & 0x0Fu]);
-		ITM_SendChar((uint32_t)hex[packet[i] & 0x0Fu]);
+		line[lineLength++] = hex[(packet[i] >> 4) & 0x0Fu];
+		line[lineLength++] = hex[packet[i] & 0x0Fu];
 
 		if (i + 1u < PACKET_SIZE){
-			ITM_SendChar((uint32_t)' ');
+			line[lineLength++] = ' ';
 		}
 	}
 
-	ITM_SendChar((uint32_t)'\r');
-	ITM_SendChar((uint32_t)'\n');
+	line[lineLength++] = '\r';
+	line[lineLength++] = '\n';
+
+	/* Send the same readable packet dump to the Pi on USART3_TX/PB10. */
+	HAL_UART_Transmit(&huart3, line, lineLength, 100);
+
+	/* Keep the SWV output for boards/debuggers that have SWO connected. */
+	for (uint8_t i = 0; i < lineLength; i++){
+		ITM_SendChar((uint32_t)line[i]);
+	}
+
 	displayedPacketCount++;
 }
 
