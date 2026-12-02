@@ -1229,6 +1229,10 @@ int main(void)
 			  /* Temporary sanity mode: write packet commands directly to the
 			   * motor-driver outputs. No safety state, authorization, motor
 			   * state machine, reversal delay, or timeout is applied here. */
+			  /* Keep the servo command path alive even though motors bypass the
+			   * normal safety state machine in this direct-output test mode. */
+			  lastValidPacketTime = getFirmwareTick();
+			  hasReceivedValidPacket = true;
 			  setAcceleratorPWM(accelerator_pwm);
 			  setBrakingPWM(brake_pwm);
 			  setSteeringPWM(steering_pwm);
