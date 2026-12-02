@@ -16,7 +16,7 @@
 
 /* Temporary board sanity mode: valid packets directly drive motor outputs. */
 #ifndef DIRECT_PACKET_TEST
-#define DIRECT_PACKET_TEST 1
+#define DIRECT_PACKET_TEST 0
 #endif
 
 #if FIRMWARE_SELF_TEST && FIRMWARE_HARDWARE_TEST
